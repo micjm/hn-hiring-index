@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-28T22:46:53.296Z",
-  "mature_through": "2026-11",
+  "generated_at": "2026-12-22T21:56:35.090Z",
+  "mature_through": "2026-12",
   "censored_months": [],
   "seasonality": {
     "months": [
@@ -23,7 +23,7 @@
       -0.38,
       3.37,
       11.17,
-      3.75,
+      4.13,
       1.81,
       10.2,
       -11.96,
@@ -37,7 +37,7 @@
       -1.52,
       3.21,
       8.39,
-      3.35,
+      3.52,
       2.64,
       7.05,
       -7.77,
@@ -51,7 +51,7 @@
       1.98,
       15.2,
       0.09,
-      3.4,
+      3.81,
       0.9,
       4.31,
       -8.33,
@@ -63,68 +63,68 @@
   "lead_lag": [
     {
       "lag": -6,
-      "corr_levels": -0.722,
-      "corr_yoy": -0.258
+      "corr_levels": -0.728,
+      "corr_yoy": -0.259
     },
     {
       "lag": -5,
-      "corr_levels": -0.734,
-      "corr_yoy": -0.263
+      "corr_levels": -0.74,
+      "corr_yoy": -0.264
     },
     {
       "lag": -4,
-      "corr_levels": -0.722,
-      "corr_yoy": -0.293
+      "corr_levels": -0.728,
+      "corr_yoy": -0.296
     },
     {
       "lag": -3,
-      "corr_levels": -0.736,
-      "corr_yoy": -0.323
+      "corr_levels": -0.741,
+      "corr_yoy": -0.325
     },
     {
       "lag": -2,
-      "corr_levels": -0.744,
-      "corr_yoy": -0.309
+      "corr_levels": -0.747,
+      "corr_yoy": -0.314
     },
     {
       "lag": -1,
-      "corr_levels": -0.723,
-      "corr_yoy": -0.334
-    },
-    {
-      "lag": 0,
-      "corr_levels": -0.712,
+      "corr_levels": -0.727,
       "corr_yoy": -0.336
     },
     {
+      "lag": 0,
+      "corr_levels": -0.704,
+      "corr_yoy": -0.345
+    },
+    {
       "lag": 1,
-      "corr_levels": -0.736,
-      "corr_yoy": -0.376
+      "corr_levels": -0.726,
+      "corr_yoy": -0.384
     },
     {
       "lag": 2,
-      "corr_levels": -0.71,
-      "corr_yoy": -0.393
+      "corr_levels": -0.7,
+      "corr_yoy": -0.398
     },
     {
       "lag": 3,
-      "corr_levels": -0.713,
-      "corr_yoy": -0.397
+      "corr_levels": -0.704,
+      "corr_yoy": -0.4
     },
     {
       "lag": 4,
-      "corr_levels": -0.72,
-      "corr_yoy": -0.348
+      "corr_levels": -0.714,
+      "corr_yoy": -0.354
     },
     {
       "lag": 5,
-      "corr_levels": -0.686,
-      "corr_yoy": -0.315
+      "corr_levels": -0.68,
+      "corr_yoy": -0.32
     },
     {
       "lag": 6,
-      "corr_levels": -0.661,
-      "corr_yoy": -0.264
+      "corr_levels": -0.65,
+      "corr_yoy": -0.266
     }
   ]
 }

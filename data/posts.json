@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T22:46:53.130Z",
+  "generated_at": "2026-12-22T21:56:34.931Z",
   "comment_scope": "top_level",
   "sources": {
     "official_accounts": [
@@ -7814,6 +7814,36 @@
       "comments_21d": 648,
       "official": true,
       "url": "https://news.ycombinator.com/item?id=50338726"
+    },
+    {
+      "id": 50716606,
+      "kind": "hiring",
+      "month": "2026-12",
+      "title": "Ask HN: Who is hiring? (December 2026)",
+      "by": "whoishiring",
+      "posted_at": "2026-12-01T16:01:40.000Z",
+      "score": 246,
+      "comments": 228,
+      "comments_24hr": 90,
+      "comments_7d": 183,
+      "comments_21d": 228,
+      "official": true,
+      "url": "https://news.ycombinator.com/item?id=50716606"
+    },
+    {
+      "id": 50716605,
+      "kind": "wants_to_be_hired",
+      "month": "2026-12",
+      "title": "Ask HN: Who wants to be hired? (December 2026)",
+      "by": "whoishiring",
+      "posted_at": "2026-12-01T16:01:40.000Z",
+      "score": 126,
+      "comments": 910,
+      "comments_24hr": 324,
+      "comments_7d": 727,
+      "comments_21d": 910,
+      "official": true,
+      "url": "https://news.ycombinator.com/item?id=50716605"
     }
   ]
 }
