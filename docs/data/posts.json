@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T21:56:34.931Z",
+  "generated_at": "2026-12-23T21:55:29.655Z",
   "comment_scope": "top_level",
   "sources": {
     "official_accounts": [
@@ -7823,10 +7823,10 @@
       "by": "whoishiring",
       "posted_at": "2026-12-01T16:01:40.000Z",
       "score": 246,
-      "comments": 228,
+      "comments": 226,
       "comments_24hr": 90,
       "comments_7d": 183,
-      "comments_21d": 228,
+      "comments_21d": 226,
       "official": true,
       "url": "https://news.ycombinator.com/item?id=50716606"
     },
@@ -7838,10 +7838,10 @@
       "by": "whoishiring",
       "posted_at": "2026-12-01T16:01:40.000Z",
       "score": 126,
-      "comments": 910,
-      "comments_24hr": 324,
-      "comments_7d": 727,
-      "comments_21d": 910,
+      "comments": 908,
+      "comments_24hr": 323,
+      "comments_7d": 726,
+      "comments_21d": 908,
       "official": true,
       "url": "https://news.ycombinator.com/item?id=50716605"
     }
