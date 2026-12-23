@@ -12,10 +12,11 @@ header,main,footer{max-width:896px;margin:0 auto;padding:0 28px}
 header{padding-top:38px;padding-bottom:24px}
 h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.025em}
 .version{margin:2px 0 0;font:13px var(--mono);color:var(--muted)}
+.index-note{margin:4px 0 0;text-wrap:balance}
 .meta{margin:0;font:12px/1.6 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 figure{margin:0;padding:20px 0 24px;border-top:1px solid var(--rule)}
 figure:first-of-type{border-top:0;padding-top:0}
-.figure-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px 24px;flex-wrap:wrap}
+.figure-heading{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap}
 h2{margin:0;font-size:15px;font-weight:600}
 figcaption{margin-bottom:12px}
 .refresh{margin-top:8px}
@@ -29,6 +30,8 @@ figcaption{margin-bottom:12px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .swatch{display:inline-block;width:22px;border-top:2px solid var(--blue)}
 .swatch.hiring{border-top:2px dashed #737373}
+.scale{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.scale input{margin:0;accent-color:var(--blue);cursor:pointer}
 svg{width:100%;height:auto;display:block;font-family:var(--mono);font-variant-numeric:tabular-nums;touch-action:pan-y}
 svg:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
 #tip{position:fixed;pointer-events:none;background:#fff;color:var(--text);border:1px solid #929ba2;padding:8px 10px;font:12px/1.65 var(--mono);display:none;z-index:10;max-width:calc(100vw - 24px)}
@@ -53,8 +56,7 @@ a{color:var(--blue);text-underline-offset:3px}
   <p class="meta">Jul 2014–Dec 2026 · 150 months · seasonally adjusted</p>
   <p>Each observation counts top-level comments in the first 21 days of a thread; nested replies are excluded. Months without a complete 21-day window are excluded. Freelancer threads are not included in the index.</p>
   <h2>Hiring index</h2>
-  <p>The first figure shows 100 × seeker component / hiring component. Higher values mean more seeker posts relative to hiring posts.</p>
-  <p>The dashed line at 100 marks equal component levels relative to their respective means, not equal raw comment counts. It is a reference, not the average of the hiring index.</p>
+  <p>The first figure shows 100 × hiring component / seeker component. Lower values mean more seeker posts relative to hiring posts.</p>
   <h2>Component series</h2>
   <p>The second figure shows seeker comments (solid blue) and hiring comments (dashed gray). Each series is seasonally adjusted separately and indexed to its own mean = 100 over Jul 2014–Dec 2026.</p>
   <p>Seasonal adjustment uses five passes of a centered 12-month moving-average trend and median month-of-year ratios. Both figures display monthly values without additional smoothing.</p>

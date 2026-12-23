@@ -2,7 +2,7 @@
 
 Monthly, seasonally adjusted index of the Hacker News job market, built from
 top-level comment counts in the "Who is hiring?" and "Who wants to be hired?"
-threads. Higher = worse for job seekers (more seekers per employer post).
+threads. Lower values mean more seeker posts per employer post.
 
 **Live page:** https://micjm.github.io/hn-hiring-index/ — this is the page
 linked from the blog post at micjm.com, and the one kept up to date.

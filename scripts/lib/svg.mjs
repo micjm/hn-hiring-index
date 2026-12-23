@@ -2,15 +2,37 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 const FONT = 'font-family="system-ui, -apple-system, sans-serif"';
 
-function frame({ width, height, title, subtitle, pad, yMin, yMax, yFmt, xLabels, zeroLine, xStep }) {
+// Shared by the interactive chart and the standalone SVG. Keep labels in index units.
+export function logAxis(values) {
+  const low = Math.min(100, ...values) / 1.1;
+  const high = Math.max(100, ...values) * 1.1;
+  if (!(low > 0) || !Number.isFinite(high)) return null;
+  // Use the nearest 1, 2 or 5 tick outside each end, even across a power of ten.
+  const ticks = [];
+  for (let power = Math.floor(Math.log10(low)); power <= Math.ceil(Math.log10(high)); power++) {
+    for (const step of [1, 2, 5]) {
+      const tick = Number(step + "e" + power);
+      if (tick <= low) ticks.length = 0;
+      ticks.push(tick);
+      if (tick >= high) break;
+    }
+    if (ticks.at(-1) >= high) break;
+  }
+  const bottom = Math.log10(ticks[0]);
+  const span = Math.log10(ticks.at(-1)) - bottom;
+  return { ticks, position: v => (Math.log10(v) - bottom) / span };
+}
+
+function frame({ width, height, title, subtitle, pad, yMin, yMax, yFmt, xLabels, zeroLine, xStep, axis }) {
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
   const xAt = (i) => pad.left + (i / Math.max(1, xLabels.length - 1)) * w;
-  const yAt = (v) => pad.top + h - ((v - yMin) / ((yMax - yMin) || 1)) * h;
+  const position = axis?.position ?? (v => (v - yMin) / ((yMax - yMin) || 1));
+  const yAt = (v) => pad.top + h - position(v) * h;
 
   let grid = "";
-  for (let t = 0; t <= 5; t++) {
-    const val = yMin + ((yMax - yMin) * t) / 5;
+  const ticks = axis?.ticks ?? Array.from({ length: 6 }, (_, t) => yMin + ((yMax - yMin) * t) / 5);
+  for (const val of ticks) {
     const y = yAt(val);
     grid += `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" stroke="#e2e8f0"/>`;
     grid += `<text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11" ${FONT}>${esc(yFmt(val))}</text>`;
@@ -56,9 +78,9 @@ function pathsFor(f, series) {
   return out;
 }
 
-export function lineSvg({ width = 920, height = 340, title, subtitle, xLabels, series, yMax, yMin = 0, yFmt = (v) => Math.round(v), zeroLine = false, xStep, bands = [] }) {
+export function lineSvg({ width = 920, height = 340, title, subtitle, xLabels, series, yMax, yMin = 0, yFmt = (v) => Math.round(v), zeroLine = false, xStep, bands = [], axis }) {
   const pad = { top: 52, right: 24, bottom: 40, left: 60 };
-  const f = frame({ width, height, title, subtitle, pad, yMin, yMax, yFmt, xLabels, zeroLine, xStep });
+  const f = frame({ width, height, title, subtitle, pad, yMin, yMax, yFmt, xLabels, zeroLine, xStep, axis });
   f.addLegend(series);
   let inner = "";
   for (const b of bands) {

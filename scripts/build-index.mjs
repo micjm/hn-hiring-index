@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { lineSvg, barSvg, scatterSvg, rollingMean, corr } from "./lib/svg.mjs";
+import { lineSvg, barSvg, scatterSvg, logAxis, corr } from "./lib/svg.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_DIR = path.join(ROOT, "data");
@@ -156,15 +156,14 @@ async function main() {
     for (const w of WINDOWS) {
       const hSa = series.hiring[w.key].sa[t];
       const wSa = series.wants_to_be_hired[w.key].sa[t];
-      if (hSa == null || wSa == null) continue;
+      if (hSa == null || !wSa) continue;
       const hIdx = (100 * hSa) / base[`hiring:${w.key}`];
       const wIdx = (100 * wSa) / base[`wants_to_be_hired:${w.key}`];
       rec[`hiring_index_${w.key}`] = Number(hIdx.toFixed(2));
       rec[`wants_index_${w.key}`] = Number(wIdx.toFixed(2));
-      // "Badness" is the headline representation: seekers relative to employer posts,
-      // so higher = worse for job seekers. (Economists' "tightness" is the inverse of this.)
+      // Use unrounded components for both the hiring index and the legacy inverse.
       rec[`badness_index_${w.key}`] = Number((100 * (wIdx / hIdx)).toFixed(2));
-      rec[`tightness_index_${w.key}`] = rec[`badness_index_${w.key}`];
+      rec[`tightness_index_${w.key}`] = Number((100 * (hIdx / wIdx)).toFixed(2));
       rec[`activity_index_${w.key}`] = Number(Math.sqrt(hIdx * wIdx).toFixed(2));
       rec[`hiring_sa_${w.key}`] = Number(hSa.toFixed(1));
       rec[`wants_sa_${w.key}`] = Number(wSa.toFixed(1));
@@ -178,10 +177,9 @@ async function main() {
     rec.hiring_official = hp?.official ?? null;
     rec.wants_official = wp?.official ?? null;
     return rec;
-  }).filter((r) => r.badness_index_21d != null);
+  }).filter((r) => r.tightness_index_21d != null);
 
   // Empirical percentile + plain-language band for the badness representation.
-  // 100 = average badness over the whole index period; 200 = twice as bad, 50 = half as bad.
   for (const w of WINDOWS) {
     const vals = index.map((r) => r[`badness_index_${w.key}`]).sort((a, b) => a - b);
     for (const r of index) {
@@ -258,6 +256,7 @@ async function main() {
     { label: "2025-26", from: "2025-01", to: "2026-12" },
   ];
 
+  const definition = "HN Hiring Index = 100 × hiring_index / wants_index. Lower values mean more seeker posts relative to hiring posts. At 100 the two seasonally adjusted components are equal relative to their own means.";
   const facts = (() => {
     const avg = (rows, f) => (rows.length ? rows.reduce((s, r) => s + r[f], 0) / rows.length : null);
     const round = (v, d = 0) => (v == null ? null : Number(v.toFixed(d)));
@@ -265,39 +264,48 @@ async function main() {
       const rows = index.filter((r) => r.month >= e.from && r.month <= e.to);
       return {
         label: e.label, months: rows.length,
+        tightness_21d: round(avg(rows, "tightness_index_21d")),
+        tightness_24hr: round(avg(rows, "tightness_index_24hr")),
         badness_21d: round(avg(rows, "badness_index_21d")),
         badness_24hr: round(avg(rows, "badness_index_24hr")),
         hiring_index_21d: round(avg(rows, "hiring_index_21d")),
         wants_index_21d: round(avg(rows, "wants_index_21d")),
       };
     });
-    const worst = [...index].sort((a, b) => b.badness_index_21d - a.badness_index_21d).slice(0, 8)
-      .map((r) => ({ month: r.month, badness_21d: r.badness_index_21d, badness_24hr: r.badness_index_24hr, hiring_raw_21d: r.hiring_raw_21d, wants_raw_21d: r.wants_raw_21d, seekers_per_employer_21d: r.seekers_per_employer_21d }));
-    const best = [...index].sort((a, b) => a.badness_index_21d - b.badness_index_21d).slice(0, 8)
-      .map((r) => ({ month: r.month, badness_21d: r.badness_index_21d, badness_24hr: r.badness_index_24hr, hiring_raw_21d: r.hiring_raw_21d, wants_raw_21d: r.wants_raw_21d, seekers_per_employer_21d: r.seekers_per_employer_21d }));
+    const summarize = (r) => ({
+      month: r.month, tightness_21d: r.tightness_index_21d, tightness_24hr: r.tightness_index_24hr,
+      badness_21d: r.badness_index_21d, badness_24hr: r.badness_index_24hr,
+      hiring_raw_21d: r.hiring_raw_21d, wants_raw_21d: r.wants_raw_21d,
+      seekers_per_employer_21d: r.seekers_per_employer_21d,
+    });
+    const ranked = [...index].sort((a, b) => a.tightness_index_21d - b.tightness_index_21d);
+    const worst = ranked.slice(0, 8).map(summarize);
+    const best = ranked.slice(-8).reverse().map(summarize);
     const bestMonth = best[0];
     const trailing12 = index.slice(-12);
     return {
-      definition: "Badness = 100 x (seasonally adjusted 'who wants to be hired' volume) / (seasonally adjusted 'who is hiring' volume). 100 = average over the index period; higher = worse for job seekers.",
+      definition,
       latest: {
-        month: last.month, badness_21d: last.badness_index_21d, badness_24hr: last.badness_index_24hr,
-        percentile: last.badness_percentile_21d, band: last.badness_band_21d,
+        ...summarize(last),
+        percentile: round(100 * ranked.filter(r => r.tightness_index_21d <= last.tightness_index_21d).length / ranked.length, 1),
+        band: last.badness_band_21d,
         hiring_index_21d: last.hiring_index_21d, wants_index_21d: last.wants_index_21d,
-        hiring_raw_21d: last.hiring_raw_21d, wants_raw_21d: last.wants_raw_21d,
-        seekers_per_employer_21d: last.seekers_per_employer_21d,
-        multiple_of_best_month: round(last.badness_index_21d / index.find((r) => r.month === bestMonth.month).badness_index_21d, 1),
+        multiple_of_best_month: round(last.tightness_index_21d / bestMonth.tightness_21d, 3),
       },
+      trailing_12m_mean_tightness_21d: round(avg(trailing12, "tightness_index_21d")),
+      trailing_12m_mean_tightness_24hr: round(avg(trailing12, "tightness_index_24hr")),
       trailing_12m_mean_badness_21d: round(avg(trailing12, "badness_index_21d")),
       trailing_12m_mean_badness_24hr: round(avg(trailing12, "badness_index_24hr")),
       eras, worst_months: worst, best_months: best,
       window_agreement: {
+        corr_tightness_21d_vs_24hr: validation.tightness_index.corr_21d_vs_24hr,
         corr_badness_21d_vs_24hr: validation.badness_index.corr_21d_vs_24hr,
-        median_rel_diff_pct: validation.badness_index.median_rel_diff_pct,
+        median_rel_diff_pct: validation.tightness_index.median_rel_diff_pct,
       },
       reading_examples: [
-        `Best month on record: ${bestMonth.month} at ${bestMonth.badness_21d} (${bestMonth.wants_raw_21d} seeker vs ${bestMonth.hiring_raw_21d} hiring top-level comments in 21d).`,
-        `Latest month: ${last.month} at ${last.badness_index_21d} (${last.wants_raw_21d} seeker vs ${last.hiring_raw_21d} hiring top-level comments in 21d) — ${round(last.badness_index_21d / index.find((r) => r.month === bestMonth.month).badness_index_21d, 1)}x the best month.`,
-        `100 means exactly as bad as the ${index[0].month}..${last.month} average; 200 means twice as bad; 50 means half as bad.`,
+        `Best month on record: ${bestMonth.month} at ${bestMonth.tightness_21d} (${bestMonth.hiring_raw_21d} hiring vs ${bestMonth.wants_raw_21d} seeker top-level comments in 21d).`,
+        `Latest month: ${last.month} at ${last.tightness_index_21d} (${last.hiring_raw_21d} hiring vs ${last.wants_raw_21d} seeker top-level comments in 21d).`,
+        "At 50 the hiring component is half the seeker component. At 200 it is twice the seeker component.",
       ],
     };
   })();
@@ -318,15 +326,15 @@ async function main() {
       window_correction: "24hr counts are divided by a trailing 12-month median share of the final total, restating them as final-total-equivalents so the 24hr and 21d indexes share a common scale and the 24hr index can nowcast a thread on its first day.",
       rebasing: "Each deseasonalized series is rebased to 100 = mean over the common overlap period 2014-07 onward.",
       indexes: {
-        badness_index: "HEADLINE. 100 * wants_index / hiring_index, i.e. seasonally adjusted job-seeker volume relative to employer-post volume. 100 = average badness over 2014-07..latest; 200 = twice as bad as average, 50 = half as bad. Higher = worse for job seekers. Scale-free: HN audience growth cancels out.",
+        tightness_index: definition,
+        badness_index: "Legacy inverse of the HN Hiring Index, calculated as 100 × wants_index / hiring_index.",
         badness_percentile: "Empirical percentile of this month's badness within the whole index period (100 = worst month on record).",
         badness_band: "good for seekers (<50), better than average (50-100), worse than average (100-200), bad (200-300), very bad (>=300).",
         hiring_index: "Deseasonalized employer-post volume (demand). Its level is partly contaminated by HN audience growth.",
         wants_index: "Deseasonalized job-seeker volume (supply). Its level is partly contaminated by HN audience growth.",
-        tightness_index: "Deprecated alias of badness_index, kept for backward compatibility. Note it is the inverse of the economist's usual 'tightness' (vacancies per unemployed).",
         activity_index: "sqrt(hiring_index * wants_index). Overall job-thread engagement; NOT scale-free, so it partly tracks HN's own traffic.",
       },
-      window_choice: "21d captures 99.9-100% of final top-level comments with no next-month overlap (r=1.000 with total) and is the recommended basis. 24hr is the fast nowcast (r=0.986 with 21d).",
+      window_choice: `The 21-day index is the headline measure. The 24-hour estimate has a correlation of ${validation.tightness_index.corr_21d_vs_24hr} with it.`,
       excluded: "Months with no complete 21d window are excluded (see partial_months).",
     },
     base_period: { start: BASE_START, end: index.at(-1).month, months: index.length },
@@ -355,52 +363,49 @@ async function main() {
   await fs.writeFile(path.join(DATA_DIR, "index.json"), JSON.stringify(output, null, 2) + "\n");
 
   const cols = [
-    "month",
+    "month", "tightness_index_21d", "tightness_index_24hr",
     "badness_index_21d", "badness_index_24hr", "badness_percentile_21d", "badness_band_21d", "seekers_per_employer_21d",
     "hiring_raw_21d", "wants_raw_21d", "hiring_raw_24hr", "wants_raw_24hr",
     "hiring_sa_21d", "wants_sa_21d", "hiring_sa_24hr", "wants_sa_24hr",
-    "hiring_index_21d", "wants_index_21d", "tightness_index_21d", "activity_index_21d",
-    "hiring_index_24hr", "wants_index_24hr", "tightness_index_24hr", "activity_index_24hr",
+    "hiring_index_21d", "wants_index_21d", "activity_index_21d",
+    "hiring_index_24hr", "wants_index_24hr", "activity_index_24hr",
   ];
   const csv = [cols.join(","), ...index.map((r) => cols.map((c) => (r[c] ?? "")).join(","))].join("\n") + "\n";
   await fs.writeFile(path.join(DATA_DIR, "index.csv"), csv);
 
-  const xLabels = index.map((r) => r.month);
-  const bad21 = index.map((r) => r.badness_index_21d);
-  const bad24 = index.map((r) => r.badness_index_24hr);
-  const tight21 = bad21;
-  const tight24 = bad24;
-
+  const tight21 = index.map((r) => r.tightness_index_21d);
 
   const bandIdx = (from, to) => ({ from: Math.max(0, index.findIndex((r) => r.month >= from)), to: (() => { const i = index.findIndex((r) => r.month > to); return i < 0 ? index.length - 1 : i; })(), label: "pandemic" });
   const PANDEMIC = [bandIdx("2020-03", "2023-05")];
   const blogX = index.map((r, i) => (i === 0 || (r.month.endsWith("-01") && Number(r.month.slice(0, 4)) % 2 === 0)) ? r.month.slice(0, 4) : "");
   await fs.writeFile(path.join(PLOTS_DIR, "05-index-deseasonalized.svg"), lineSvg({
-    title: "5. Job seekers vs employer posts (seasonally adjusted, monthly)",
-    subtitle: `100 = mean of ${index[0].month}..${last.month} for each series. Badness = seekers / employer posts`,
+    title: "5. Job seekers vs employer posts",
+    subtitle: `100 = ${index[0].month}–${last.month} mean for each series`,
     width: 680, height: 300,
     xLabels: blogX,
     xStep: 1,
     bands: PANDEMIC,
-    yMax: 300,
+    yMax: Math.ceil(Math.max(...index.flatMap(r => [r.wants_index_21d, r.hiring_index_21d])) / 50) * 50,
     series: [
       { label: "Seekers index (wants to be hired)", values: index.map((r) => r.wants_index_21d), color: "#dc2626", width: 2.4 },
       { label: "Employer-post index (who is hiring)", values: index.map((r) => r.hiring_index_21d), color: "#2563eb", width: 2.4 },
     ],
   }));
 
-  await fs.writeFile(path.join(PLOTS_DIR, "06-badness-index.svg"), lineSvg({
-    title: "6. HN Job Market Badness Index = 100 x wants_index / hiring_index",
-    subtitle: `Higher = worse for job seekers. 100 = ${index[0].month}..${last.month} average. Monthly values, no smoothing`,
+  const axis = logAxis(tight21);
+  await fs.writeFile(path.join(PLOTS_DIR, "06-hiring-index.svg"), lineSvg({
+    title: "6. HN Hiring Index",
+    subtitle: "100 × hiring component / seeker component" + (axis ? " (log scale)" : ""),
+    axis,
+    yFmt: String,
     width: 680, height: 330,
     xLabels: blogX,
     xStep: 1,
     bands: PANDEMIC,
-    yMax: Math.max(560, Math.ceil((Math.max(...bad21) * 1.08) / 50) * 50),
+    yMax: Math.ceil((Math.max(...tight21) * 1.08) / 50) * 50,
     yMin: 0,
     series: [
-      { label: "Badness (monthly)", values: bad21, color: "#dc2626", width: 2.4 },
-      { label: "Average badness (100)", values: xLabels.map(() => 100), color: "#94a3b8", width: 1.2, dash: "3 3" },
+      { label: "Hiring index (monthly)", values: tight21, color: "#244f6b", width: 2.4 },
     ],
   }));
 
@@ -408,14 +413,13 @@ async function main() {
     const rows = index.filter((r) => r.month >= e.from && r.month <= e.to);
     return rows.length ? Number((rows.reduce((s, r) => s + r[field], 0) / rows.length).toFixed(1)) : null;
   });
-  await fs.writeFile(path.join(PLOTS_DIR, "09-badness-eras.svg"), barSvg({
-    title: "9. Average Badness by Era (both windows agree)",
-    subtitle: "100 = whole-period average. 2017-19 was the best era for seekers; 2025-26 is more than 5x worse",
+  await fs.writeFile(path.join(PLOTS_DIR, "09-hiring-eras.svg"), barSvg({
+    title: "9. Average HN Hiring Index by Era",
     xLabels: ERAS.map((e) => e.label),
     yFmt: (v) => `${Math.round(v)}`,
     groups: [
-      { label: "Badness 21d", values: eraAvg("badness_index_21d"), color: "#dc2626" },
-      { label: "Badness 24hr", values: eraAvg("badness_index_24hr"), color: "#fdba74" },
+      { label: "21 days", values: eraAvg("tightness_index_21d"), color: "#244f6b" },
+      { label: "24 hours", values: eraAvg("tightness_index_24hr"), color: "#93c5fd" },
     ],
   }));
 
@@ -432,16 +436,16 @@ async function main() {
     ],
   }));
 
-  const pts = index.map((r) => ({ x: r.badness_index_21d, y: r.badness_index_24hr, label: r.month, color: r.month >= "2023-01" ? "#dc2626" : r.month >= "2019-01" ? "#2563eb" : "#94a3b8", r: r.month >= "2023-01" ? 3.6 : 2.8 }));
+  const pts = index.map((r) => ({ x: r.tightness_index_21d, y: r.tightness_index_24hr, label: r.month, color: r.month >= "2023-01" ? "#dc2626" : r.month >= "2019-01" ? "#2563eb" : "#94a3b8", r: r.month >= "2023-01" ? 3.6 : 2.8 }));
   const mx = Math.max(...pts.map((p) => p.x)) * 1.06;
   await fs.writeFile(path.join(PLOTS_DIR, "08-window-agreement.svg"), scatterSvg({
-    title: "8. Window Cross-Validation: 21d vs 24hr Badness",
-    subtitle: `r = ${corr(pts.map((p) => p.x), pts.map((p) => p.y)).toFixed(3)} on the identity line; grey <2019, blue 2019-22, red 2023+`,
+    title: "8. HN Hiring Index, 21 days vs 24 hours",
+    subtitle: `r = ${validation.tightness_index.corr_21d_vs_24hr}`,
     points: pts,
     xMax: mx,
     yMax: Math.max(...pts.map((p) => p.y)) * 1.06,
-    xLabel: "badness_index_21d (basis of record)",
-    yLabel: "badness_index_24hr (fast nowcast)",
+    xLabel: "21-day hiring index",
+    yLabel: "24-hour hiring index",
   }));
 
   console.log(`Index built: ${index.length} months (${index[0].month} -> ${last.month})`);
@@ -453,13 +457,12 @@ async function main() {
   }
   console.log("\nLatest complete month:", last.month);
   for (const w of WINDOWS) {
-    console.log(`  [${w.key}] hiring_index=${last[`hiring_index_${w.key}`]}  wants_index=${last[`wants_index_${w.key}`]}  badness=${last[`badness_index_${w.key}`]} (percentile ${last[`badness_percentile_${w.key}`]}, ${last[`badness_band_${w.key}`]})  activity=${last[`activity_index_${w.key}`]}`);
+    console.log(`  [${w.key}] HN Hiring Index=${last[`tightness_index_${w.key}`]}  hiring=${last[`hiring_index_${w.key}`]}  seekers=${last[`wants_index_${w.key}`]}  activity=${last[`activity_index_${w.key}`]}`);
   }
-  const sortedByBad = [...index].sort((a, b) => b.badness_index_21d - a.badness_index_21d);
-  console.log("\nWorst months for seekers (badness 21d):");
-  for (const r of sortedByBad.slice(0, 5)) console.log(`  ${r.month}  badness=${r.badness_index_21d}  hiring=${r.hiring_raw_21d}  wants=${r.wants_raw_21d}`);
-  console.log("Best months for seekers:");
-  for (const r of sortedByBad.slice(-5).reverse()) console.log(`  ${r.month}  badness=${r.badness_index_21d}  hiring=${r.hiring_raw_21d}  wants=${r.wants_raw_21d}`);
+  for (const [label, months] of [["Worst", facts.worst_months], ["Best", facts.best_months]]) {
+    console.log(`\n${label} months for seekers (21 days):`);
+    for (const r of months.slice(0, 5)) console.log(`  ${r.month}  index=${r.tightness_21d}  hiring=${r.hiring_raw_21d}  wants=${r.wants_raw_21d}`);
+  }
 
   console.log("\nValidation - 21d vs 24hr agreement:");
   for (const [k, v] of Object.entries(validation)) {

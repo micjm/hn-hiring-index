@@ -2,6 +2,7 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { logAxis } from "./lib/svg.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = process.env.HOST || "127.0.0.1";
@@ -15,10 +16,11 @@ header,main,footer{max-width:896px;margin:0 auto;padding:0 28px}
 header{padding-top:38px;padding-bottom:24px}
 h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.025em}
 .version{margin:2px 0 0;font:13px var(--mono);color:var(--muted)}
+.index-note{margin:4px 0 0;text-wrap:balance}
 .meta{margin:0;font:12px/1.6 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 figure{margin:0;padding:20px 0 24px;border-top:1px solid var(--rule)}
 figure:first-of-type{border-top:0;padding-top:0}
-.figure-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px 24px;flex-wrap:wrap}
+.figure-heading{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap}
 h2{margin:0;font-size:15px;font-weight:600}
 figcaption{margin-bottom:12px}
 .refresh{margin-top:8px}
@@ -32,6 +34,8 @@ figcaption{margin-bottom:12px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .swatch{display:inline-block;width:22px;border-top:2px solid var(--blue)}
 .swatch.hiring{border-top:2px dashed #737373}
+.scale{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.scale input{margin:0;accent-color:var(--blue);cursor:pointer}
 svg{width:100%;height:auto;display:block;font-family:var(--mono);font-variant-numeric:tabular-nums;touch-action:pan-y}
 svg:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
 #tip{position:fixed;pointer-events:none;background:#fff;color:var(--text);border:1px solid #929ba2;padding:8px 10px;font:12px/1.65 var(--mono);display:none;z-index:10;max-width:calc(100vw - 24px)}
@@ -60,7 +64,7 @@ export const HTML = `<!doctype html>
 <header>
   <h1>HN Hiring Index</h1>
   <p class="version">v0.1</p>
-  <p class="meta refresh">Last refresh: <time id="last-refresh">—</time> (data based on 21 days, index refreshes on 22nd of each month)</p>
+  <p class="meta refresh">Last refresh: <time id="last-refresh">—</time></p>
 </header>
 <main>
   <p id="status" role="status"></p>
@@ -69,8 +73,9 @@ export const HTML = `<!doctype html>
     <figcaption>
       <div class="figure-heading">
         <h2 id="index-title">Hiring index</h2>
-        <span class="meta" id="latest"></span>
+        <label class="scale"><input type="checkbox" id="log-scale" aria-controls="chart-index" checked>Log scale</label>
       </div>
+      <p class="index-note">Smaller number means more job seeking posts than job offering posts</p>
     </figcaption>
     <div id="chart-index"></div>
   </figure>
@@ -97,28 +102,30 @@ const fmtMonth = m => MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4);
 const fmt = v => new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(v);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 
-function chart(elId, months, { title, series, reference, tooltip }) {
+const logAxis = ${logAxis};
+
+function chart(elId, months, { title, series, tooltip, axis }) {
   const el = document.getElementById(elId);
   const width = Math.max(280, el.clientWidth), height = width < 520 ? 260 : 300;
-  const pad = { top: 30, right: 20, bottom: 32, left: 40 };
+  const pad = { top: 10, right: 20, bottom: 32, left: 40 };
   const w = width - pad.left - pad.right, h = height - pad.top - pad.bottom;
   const n = months.length;
   const peak = Math.max(...series.flatMap(s => s.values));
   const step = Math.max(100, Math.ceil(peak / 600) * 100);
   const yMax = Math.max(200, Math.ceil(peak * 1.08 / step) * step);
   const xAt = i => pad.left + (i / Math.max(1, n - 1)) * w;
-  const yAt = v => pad.top + h - (v / yMax) * h;
+  const position = axis?.position ?? (v => v / yMax);
+  const yAt = v => pad.top + h - position(v) * h;
   const latest = series.map(s => s.label + ": " + fmt(s.values.at(-1))).join("; ");
 
   let o = \`<svg viewBox="0 0 \${width} \${height}" role="img" tabindex="0" aria-labelledby="\${elId}-title" aria-describedby="\${elId}-desc">
     <title id="\${elId}-title">\${esc(title)}</title>
-    <desc id="\${elId}-desc">\${fmtMonth(months[0])} to \${fmtMonth(months.at(-1))}. Latest: \${esc(latest)}. Use left and right arrow keys to inspect months.</desc>
-    <text x="\${pad.left}" y="13" font-size="11" fill="#59636b">Index · \${esc(reference)} = 100</text>\`;
+    <desc id="\${elId}-desc">\${fmtMonth(months[0])} to \${fmtMonth(months.at(-1))}. \${axis ? "Logarithmic" : "Linear"} scale. Latest: \${esc(latest)}. Use left and right arrow keys to inspect months.</desc>\`;
 
-  const ticks = [...new Set([100, ...Array.from({ length: yMax / step + 1 }, (_, i) => i * step)])].sort((a, b) => a - b);
+  const ticks = axis?.ticks ?? Array.from({ length: yMax / step + 1 }, (_, i) => i * step);
   for (const t of ticks) {
     const y = yAt(t);
-    o += \`<line x1="\${pad.left}" y1="\${y}" x2="\${width - pad.right}" y2="\${y}" stroke="\${t === 100 ? "#929ba2" : t === 0 ? "#b7bfc5" : "#e8ebed"}"\${t === 100 ? ' stroke-dasharray="3 4"' : ""}/>
+    o += \`<line x1="\${pad.left}" y1="\${y}" x2="\${width - pad.right}" y2="\${y}" stroke="\${t === 0 ? "#b7bfc5" : "#e8ebed"}"/>
       <text x="\${pad.left - 10}" y="\${y + 4}" text-anchor="end" font-size="11" fill="#59636b">\${t}</text>\`;
   }
 
@@ -185,12 +192,14 @@ try {
   if (!response.ok) throw new Error("Data unavailable");
   const D = await response.json();
   const idx = D.index;
-  if (!Array.isArray(idx) || !idx.length || !idx.every(r => [r.badness_index_21d, r.wants_index_21d, r.hiring_index_21d].every(Number.isFinite))) throw new Error("Invalid index data");
-  const months = idx.map(r => r.month), last = idx.at(-1);
-  const values = idx.map(r => r.badness_index_21d);
+  if (!Array.isArray(idx) || !idx.length || !idx.every(r => [r.tightness_index_21d, r.wants_index_21d, r.hiring_index_21d].every(Number.isFinite))) throw new Error("Invalid index data");
+  const months = idx.map(r => r.month);
+  const values = idx.map(r => r.tightness_index_21d);
+  const scale = document.getElementById("log-scale");
+  const log = logAxis(values);
+  if (!log) { scale.checked = false; scale.disabled = true; }
   const wants = idx.map(r => r.wants_index_21d);
   const hiring = idx.map(r => r.hiring_index_21d);
-  document.getElementById("latest").textContent = fmtMonth(last.month) + " · " + fmt(values.at(-1));
   if (D.index_updated_at) {
     const refreshed = document.getElementById("last-refresh");
     refreshed.dateTime = D.index_updated_at;
@@ -198,17 +207,20 @@ try {
   }
   status.textContent = "";
 
-  const render = () => {
+  const renderIndex = () => {
     tip.style.display = "none";
     chart("chart-index", months, {
       title: "HN Hiring Index",
-      reference: "reference",
+      axis: scale.checked ? log : null,
       series: [{ label: "Hiring index", color: "#244f6b", values }],
-      tooltip: i => \`<b>\${fmtMonth(months[i])}</b><br>Hiring index: \${fmt(values[i])}<br>Seeker comments: \${fmt(idx[i].wants_raw_21d)}<br>Hiring comments: \${fmt(idx[i].hiring_raw_21d)}<br>Raw comment ratio: \${fmt(idx[i].seekers_per_employer_21d)}\`,
+      tooltip: i => \`<b>\${fmtMonth(months[i])}</b><br>Hiring index: \${fmt(values[i])}<br>Hiring comments: \${fmt(idx[i].hiring_raw_21d)}<br>Seeker comments: \${fmt(idx[i].wants_raw_21d)}<br>Seekers per hiring post: \${fmt(idx[i].seekers_per_employer_21d)}\`,
     });
+  };
+  scale.addEventListener("change", renderIndex);
+  const render = () => {
+    renderIndex();
     chart("chart-components", months, {
       title: "Seeker and hiring comment indexes",
-      reference: "period mean",
       series: [
         { label: "Seeker component", color: "#244f6b", values: wants },
         { label: "Hiring component", color: "#737373", dash: true, values: hiring },
@@ -251,8 +263,7 @@ export function methodology(data) {
   <p class="meta">${period} · ${data.index.length} months · seasonally adjusted</p>
   <p>Each observation counts top-level comments in the first 21 days of a thread; nested replies are excluded. Months without a complete 21-day window are excluded. Freelancer threads are not included in the index.</p>
   <h2>Hiring index</h2>
-  <p>The first figure shows 100 × seeker component / hiring component. Higher values mean more seeker posts relative to hiring posts.</p>
-  <p>The dashed line at 100 marks equal component levels relative to their respective means, not equal raw comment counts. It is a reference, not the average of the hiring index.</p>
+  <p>The first figure shows 100 × hiring component / seeker component. Lower values mean more seeker posts relative to hiring posts.</p>
   <h2>Component series</h2>
   <p>The second figure shows seeker comments (solid blue) and hiring comments (dashed gray). Each series is seasonally adjusted separately and indexed to its own mean = 100 over ${period}.</p>
   <p>Seasonal adjustment uses five passes of a centered 12-month moving-average trend and median month-of-year ratios. Both figures display monthly values without additional smoothing.</p>
