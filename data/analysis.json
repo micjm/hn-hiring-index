@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T21:56:49.658Z",
+  "generated_at": "2026-12-27T21:26:21.761Z",
   "mature_through": "2026-12",
   "censored_months": [],
   "seasonality": {
@@ -118,7 +118,7 @@
     },
     {
       "lag": 5,
-      "corr_levels": -0.68,
+      "corr_levels": -0.681,
       "corr_yoy": -0.32
     },
     {
